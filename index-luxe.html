@@ -1,0 +1,1507 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Villa Aurelia — 3D Home Tour</title>
+<meta name="description" content="Take a scroll-driven 3D walkthrough of Villa Aurelia, a modern four-bedroom hillside residence.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#f7f2ea;
+    --muted:rgba(247,242,234,.74);
+    --accent:#e2b87e;
+    --glass:rgba(20,16,12,.42);
+    --line:rgba(255,255,255,.16);
+    --serif:'Cormorant Garamond', Georgia, serif;
+    --sans:'Inter', system-ui, -apple-system, sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#1b1612;color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  body{overflow-x:hidden}
+  #scene{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
+  .shade{position:fixed;inset:0;z-index:1;pointer-events:none;
+    background:
+      linear-gradient(90deg, rgba(12,9,7,.55) 0%, rgba(12,9,7,0) 42%),
+      linear-gradient(0deg, rgba(12,9,7,.45) 0%, rgba(12,9,7,0) 30%);}
+
+  /* Loader */
+  .loader{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#1b1612;transition:opacity .9s ease, visibility .9s}
+  .loader.done{opacity:0;visibility:hidden}
+  .loader__mark{font-family:var(--serif);font-size:28px;letter-spacing:.32em;text-transform:uppercase}
+  .loader__bar{margin:18px auto 0;width:140px;height:1px;background:var(--line);overflow:hidden}
+  .loader__bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s ease}
+  .loader__pct{margin-top:12px;text-align:center;font-size:11px;letter-spacing:.2em;color:var(--muted)}
+
+  /* Top bar */
+  .topbar{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;align-items:center;justify-content:space-between;padding:22px 4vw}
+  .brand{font-family:var(--serif);font-size:20px;letter-spacing:.3em;text-transform:uppercase;color:var(--ink);text-decoration:none}
+  .topbar nav{display:flex;gap:28px;align-items:center}
+  .topbar nav a{color:var(--muted);text-decoration:none;font-size:13px;letter-spacing:.08em}
+  .topbar nav a:hover{color:var(--ink)}
+  .btn{display:inline-flex;align-items:center;gap:10px;padding:13px 22px;border:1px solid var(--accent);color:#1b1612;background:var(--accent);font:500 13px/1 var(--sans);letter-spacing:.08em;text-decoration:none;cursor:pointer;transition:background .25s,color .25s}
+  .btn:hover{background:transparent;color:var(--accent)}
+  .btn--ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+  .btn--ghost:hover{border-color:var(--ink);color:var(--ink)}
+  .topbar .btn{padding:11px 18px}
+
+  .progress{position:fixed;top:0;left:0;height:2px;width:100%;transform-origin:0 50%;transform:scaleX(0);background:var(--accent);z-index:11}
+
+  /* Section dots */
+  .dots{position:fixed;right:3vw;top:50%;transform:translateY(-50%);z-index:10;display:flex;flex-direction:column;gap:16px}
+  .dots button{all:unset;cursor:pointer;display:flex;align-items:center;justify-content:flex-end;gap:12px;color:var(--muted);font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+  .dots button span{opacity:0;transform:translateX(6px);transition:.3s}
+  .dots button i{width:7px;height:7px;border-radius:50%;border:1px solid var(--muted);transition:.3s}
+  .dots button:hover span,.dots button.on span{opacity:1;transform:none}
+  .dots button.on i{background:var(--accent);border-color:var(--accent);transform:scale(1.3)}
+  .dots button.on{color:var(--ink)}
+
+  /* Panels */
+  main{position:relative;z-index:2}
+  .panel{min-height:150vh;padding:24vh 7vw 0;display:flex;align-items:flex-start}
+  .panel--right{justify-content:flex-end;padding-right:9vw}
+  .panel--hero{min-height:130vh;padding-top:0;align-items:stretch}
+  .panel--end{min-height:100vh;padding-top:0;align-items:center;justify-content:center}
+
+  .card{max-width:420px;padding:34px 34px 30px;background:var(--glass);border:1px solid var(--line);
+    backdrop-filter:blur(16px) saturate(120%);-webkit-backdrop-filter:blur(16px) saturate(120%);
+    opacity:0;transform:translateY(28px);transition:opacity .9s ease, transform .9s cubic-bezier(.2,.7,.2,1)}
+  .is-active .card,.is-active .hero{opacity:1;transform:none}
+  .eyebrow{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--accent);margin:0 0 14px}
+  h1,h2{font-family:var(--serif);font-weight:500;margin:0;line-height:1.02}
+  h2{font-size:clamp(34px,4vw,50px);margin-bottom:16px}
+  .card p{color:var(--muted);font-size:15px;line-height:1.7;margin:0 0 22px;font-weight:300}
+  .facts{list-style:none;padding:18px 0 0;margin:0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:14px 20px}
+  .facts li{font-size:12px;color:var(--muted);letter-spacing:.04em}
+  .facts b{display:block;color:var(--ink);font-family:var(--serif);font-size:22px;font-weight:500;letter-spacing:0}
+
+  .hero{align-self:flex-start;padding-bottom:14vh;max-width:760px;opacity:0;transform:translateY(28px);transition:opacity 1.2s ease .2s, transform 1.2s cubic-bezier(.2,.7,.2,1) .2s;height:100vh;display:flex;flex-direction:column;justify-content:flex-end}
+  .hero h1{font-size:clamp(64px,10vw,148px);letter-spacing:-.01em}
+  .hero .lede{font-size:clamp(16px,1.5vw,19px);color:var(--muted);max-width:480px;line-height:1.6;margin:20px 0 32px;font-weight:300}
+  .hero .stats{display:flex;gap:36px;flex-wrap:wrap}
+  .hero .stats div{font-size:12px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
+  .hero .stats b{display:block;font-family:var(--serif);font-size:30px;font-weight:500;color:var(--ink);letter-spacing:0;text-transform:none}
+  .scroll-hint{position:fixed;right:4vw;bottom:28px;z-index:5;font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:10px;transition:opacity .5s}
+  .scroll-hint i{width:1px;height:42px;background:linear-gradient(var(--accent),transparent);animation:drip 1.8s ease-in-out infinite;transform-origin:top}
+  @keyframes drip{0%{transform:scaleY(0)}50%{transform:scaleY(1)}100%{transform:scaleY(1);opacity:0}}
+
+  .end{text-align:center;max-width:640px;opacity:0;transform:translateY(28px);transition:opacity 1s, transform 1s;padding:46px 40px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+  .is-active .end{opacity:1;transform:none}
+  .end h2{font-size:clamp(44px,6vw,76px)}
+  .end .price{font-family:var(--serif);font-size:34px;color:var(--accent);margin:6px 0 18px}
+  .end p{color:var(--muted);line-height:1.7;font-weight:300;margin:0 auto 30px;max-width:460px}
+  .end .actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+  .end small{display:block;margin-top:26px;color:rgba(247,242,234,.5);font-size:11px;letter-spacing:.08em}
+
+  @media (max-width:820px){
+    .topbar nav a:not(.btn){display:none}
+    .dots{display:none}
+    .shade{background:linear-gradient(0deg, rgba(12,9,7,.7) 0%, rgba(12,9,7,0) 55%)}
+    .panel,.panel--right{padding:0 16px;justify-content:center;align-items:flex-start;padding-top:52vh}
+    .panel--hero{padding-top:0}
+    .card{max-width:none;width:100%;padding:24px}
+    .card p{font-size:14px}
+    .hero{padding-bottom:13vh}
+    .hero .stats{gap:22px}
+    .end{padding:34px 22px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .card,.hero,.end{transition:none}
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div class="shade"></div>
+<div class="progress" id="progress"></div>
+
+<div class="loader" id="loader">
+  <div><div class="loader__mark">Aurelia</div><div class="loader__bar"><i id="loadBar"></i></div><div class="loader__pct" id="loadPct">0%</div></div>
+</div>
+
+<header class="topbar">
+  <a class="brand" href="#hero">Aurelia</a>
+  <nav>
+    <a href="#living">The Home</a>
+    <a href="#outdoors">Grounds</a>
+    <a class="btn" href="#enquire">Book a viewing</a>
+  </nav>
+</header>
+
+<nav class="dots" id="dots" aria-label="Tour sections"></nav>
+
+<div class="scroll-hint" id="hint">Scroll to tour<i></i></div>
+
+<main>
+  <section class="panel panel--hero" id="hero" data-label="Welcome">
+    <div class="hero">
+      <p class="eyebrow">Ridgecrest Hills · For sale</p>
+      <h1>Villa Aurelia</h1>
+      <p class="lede">A modern four-bedroom home in glass, oak and limestone, with sunset views from every room.</p>
+      <div class="stats">
+        <div><b>4</b>Bedrooms</div>
+        <div><b>3.5</b>Baths</div>
+        <div><b>4,200</b>Sq ft</div>
+        <div><b>0.6</b>Acres</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel panel--right" id="arrival" data-label="Arrival">
+    <div class="card">
+      <p class="eyebrow">01 — Arrival</p>
+      <h2>A quiet approach</h2>
+      <p>A limestone path leads through clipped hedges to a sheltered entry under the cantilevered upper floor. The pivot door opens onto a double-height foyer.</p>
+      <ul class="facts"><li><b>Pivot</b>Oak entry door</li><li><b>2-car</b>Attached garage</li></ul>
+    </div>
+  </section>
+
+  <section class="panel" id="living" data-label="Living">
+    <div class="card">
+      <p class="eyebrow">02 — Living</p>
+      <h2>Floor-to-ceiling light</h2>
+      <p>The living room faces west through full-height glazing. A limestone fireplace wall anchors the space, and wide-plank oak runs throughout.</p>
+      <ul class="facts"><li><b>3.3 m</b>Ceiling height</li><li><b>Gas</b>Linear fireplace</li></ul>
+    </div>
+  </section>
+
+  <section class="panel panel--right" id="kitchen" data-label="Kitchen">
+    <div class="card">
+      <p class="eyebrow">03 — Kitchen &amp; Dining</p>
+      <h2>Made for gathering</h2>
+      <p>A marble waterfall island seats four under hand-blown pendants. The dining table seats eight beside the garden glass, and the bar is a short walk away.</p>
+      <ul class="facts"><li><b>Miele</b>Appliance suite</li><li><b>8</b>Seat dining</li></ul>
+    </div>
+  </section>
+
+  <section class="panel" id="suite" data-label="Primary suite">
+    <div class="card">
+      <p class="eyebrow">04 — Primary Suite</p>
+      <h2>A private retreat</h2>
+      <p>The floating oak stair leads up to the primary suite, which runs the full depth of the upper floor. It has its own balcony over the pool and timber-lined walls.</p>
+      <ul class="facts"><li><b>62 m²</b>Suite area</li><li><b>Private</b>Pool balcony</li></ul>
+    </div>
+  </section>
+
+  <section class="panel panel--right" id="outdoors" data-label="Pool &amp; terrace">
+    <div class="card">
+      <p class="eyebrow">05 — Outdoors</p>
+      <h2>Pool &amp; terrace</h2>
+      <p>The sliding glass walls open onto a teak deck around a 10-metre heated pool. Mature trees give privacy on every side.</p>
+      <ul class="facts"><li><b>10 m</b>Heated pool</li><li><b>180 m²</b>Teak terrace</li></ul>
+    </div>
+  </section>
+
+  <section class="panel panel--end" id="enquire" data-label="Enquire">
+    <div class="end">
+      <p class="eyebrow">Offered at</p>
+      <h2>Make it yours</h2>
+      <div class="price">$4,850,000</div>
+      <p>Book a private viewing with our listing team, or ask for the full brochure with floor plans and specifications.</p>
+      <div class="actions">
+        <a class="btn" href="#enquire">Book a private viewing</a>
+        <a class="btn btn--ghost" href="#hero">Replay the tour</a>
+      </div>
+      <small>Fictional listing · Concept 3D experience · Scanned materials, models &amp; sky from <a href="https://polyhaven.com" target="_blank" rel="noopener" style="color:inherit">Poly Haven</a> (CC0)</small>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+/* ---------- Renderer / scene ---------- */
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.85;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+const HORIZON = 0xd9c6ae;
+scene.background = new THREE.Color(HORIZON);
+scene.fog = new THREE.Fog(0xc4c8bf, 40, 290); // closer haze = aerial perspective, layers the distance
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.08, 900);
+
+const world = new THREE.Group();
+scene.add(world);
+
+/* ---------- Asset loading ---------- */
+const manager = new THREE.LoadingManager();
+let assetsReady = false;
+const loadBar = document.getElementById('loadBar'), loadPct = document.getElementById('loadPct');
+manager.onProgress = (url, done, total) => {
+  const pct = Math.round(done / total * 100);
+  loadBar.style.width = pct + '%';
+  loadPct.textContent = pct + '%';
+};
+manager.onLoad = () => { assetsReady = true; };
+manager.onError = url => console.warn('Failed to load', url);
+setTimeout(() => { assetsReady = true; }, 20000); // never trap visitors behind the loader
+const texLoader = new THREE.TextureLoader(manager);
+const gltfLoader = new GLTFLoader(manager);
+
+/* ---------- Seeded random ---------- */
+let seed = 7;
+const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+
+/* ---------- Procedural textures ---------- */
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+// Scanned PBR surface from assets/tex/<id>: colour, normal and packed AO/roughness/metal.
+function pbr(id, { tile = 2, color = 0xffffff, normal = 1, repeat = 0, rotate = false, coat = 0 } = {}) {
+  const load = (file, srgb) => {
+    const t = texLoader.load(`assets/tex/${id}/${file}.jpg`);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    if (repeat) t.repeat.set(repeat, repeat);
+    if (rotate) { t.center.set(0.5, 0.5); t.rotation = Math.PI / 2; }
+    return t;
+  };
+  const arm = load('arm');
+  const opts = {
+    color, map: load('diff', true), normalMap: load('nor'),
+    roughnessMap: arm, aoMap: arm, aoMapIntensity: 0.8,
+  };
+  // `coat` adds a lacquer/polish layer: soft reflections that give floors and stone depth.
+  const m = coat ? new THREE.MeshPhysicalMaterial({ ...opts, clearcoat: coat, clearcoatRoughness: 0.22 }) : new THREE.MeshStandardMaterial(opts);
+  m.normalScale.set(normal, normal);
+  m.userData.tile = tile;
+  return m;
+}
+const marbleTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#f1eee9'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 26; i++) {
+    g.strokeStyle = `rgba(110,105,100,${0.08 + rand() * 0.22})`;
+    g.lineWidth = 0.5 + rand() * 2.5;
+    g.beginPath();
+    g.moveTo(rand() * w, 0);
+    g.bezierCurveTo(rand() * w, h * 0.3, rand() * w, h * 0.7, rand() * w, h);
+    g.stroke();
+  }
+});
+const artTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#e9e1d3'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#c0663e'; g.beginPath(); g.arc(w * 0.38, h * 0.42, w * 0.24, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#2f3a35'; g.fillRect(w * 0.5, h * 0.55, w * 0.34, h * 0.3);
+  g.strokeStyle = '#1d1a17'; g.lineWidth = 10; g.beginPath(); g.arc(w * 0.62, h * 0.4, w * 0.2, Math.PI, Math.PI * 1.9); g.stroke();
+  g.fillStyle = '#d9b27c'; g.fillRect(w * 0.14, h * 0.74, w * 0.24, h * 0.06);
+});
+const waterTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#2aa3c4'; g.fillRect(0, 0, w, h);
+  g.lineWidth = 2;
+  for (let i = 0; i < 40; i++) {
+    g.strokeStyle = `rgba(210,250,255,${0.12 + rand() * 0.25})`;
+    g.beginPath();
+    const x = rand() * w, y = rand() * h, r = 12 + rand() * 30;
+    g.ellipse(x, y, r, r * (0.5 + rand() * 0.5), rand() * 3, 0, Math.PI * 2);
+    g.stroke();
+  }
+});
+waterTex.repeat.set(3, 1.5);
+// Height-style noise used as a bump map for woven / bouclé fabrics.
+const weaveTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#808080'; g.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 4) for (let x = 0; x < w; x += 4) {
+    const v = ((x + y) / 4) % 2 ? 150 : 100;
+    g.fillStyle = `rgb(${v + rand() * 30},${v},${v})`; g.fillRect(x, y, 4, 4);
+  }
+});
+weaveTex.colorSpace = THREE.NoColorSpace;
+weaveTex.repeat.set(6, 6);
+const boucleTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#7a7a7a'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 2600; i++) {
+    const v = 120 + rand() * 135 | 0;
+    g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = 1 + rand() * 1.5;
+    g.beginPath(); g.arc(rand() * w, rand() * h, 1.5 + rand() * 2.5, 0, Math.PI * 2); g.stroke();
+  }
+});
+boucleTex.colorSpace = THREE.NoColorSpace;
+boucleTex.repeat.set(3, 3);
+// Hand-knotted rug: field with fine pile noise, inset border band.
+const rugTex = canvasTex(1024, 768, (g, w, h) => {
+  g.fillStyle = '#cfc2ad'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 60000; i++) {
+    const v = rand();
+    g.fillStyle = `rgba(${v > 0.5 ? '255,250,240' : '120,100,80'},${0.04 + rand() * 0.06})`;
+    g.fillRect(rand() * w, rand() * h, 2, 2);
+  }
+  g.strokeStyle = 'rgba(120,96,70,.55)'; g.lineWidth = 10; g.strokeRect(46, 46, w - 92, h - 92);
+  g.strokeStyle = 'rgba(120,96,70,.3)'; g.lineWidth = 2; g.strokeRect(70, 70, w - 140, h - 140);
+});
+rugTex.wrapS = rugTex.wrapT = THREE.ClampToEdgeWrapping;
+// Pool mosaic: small glass tiles in a mix of blues.
+const mosaicTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#dfe9ea'; g.fillRect(0, 0, w, h);
+  const n = 32, s = w / n;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const l = 52 + rand() * 18;
+    g.fillStyle = `hsl(${186 + rand() * 14},${45 + rand() * 20}%,${l}%)`;
+    g.fillRect(x * s + 1, y * s + 1, s - 2, s - 2);
+  }
+});
+// Caustic web, scrolled across the pool floor.
+const causticTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(255,255,255,.55)';
+  for (let i = 0; i < 90; i++) {
+    g.lineWidth = 1 + rand() * 3;
+    g.beginPath();
+    let x = rand() * w, y = rand() * h; g.moveTo(x, y);
+    for (let k = 0; k < 4; k++) { x += (rand() - 0.5) * 120; y += (rand() - 0.5) * 120; g.quadraticCurveTo(x + 30, y - 30, x, y); }
+    g.stroke();
+  }
+});
+// Leaf card: a cluster of leaves on transparent ground (alpha-tested foliage).
+const leafTex = canvasTex(256, 256, (g, w, h) => {
+  g.clearRect(0, 0, w, h);
+  for (let i = 0; i < 9; i++) {
+    const cx = w * (0.2 + rand() * 0.6), cy = h * (0.2 + rand() * 0.6), a = rand() * Math.PI * 2, L = 50 + rand() * 40;
+    g.save(); g.translate(cx, cy); g.rotate(a);
+    const v = 70 + rand() * 60 | 0;
+    g.fillStyle = `rgb(${v + 30},${v + 70},${v * 0.55 | 0})`;
+    g.beginPath(); g.moveTo(-L / 2, 0); g.quadraticCurveTo(0, -L * 0.28, L / 2, 0); g.quadraticCurveTo(0, L * 0.28, -L / 2, 0); g.fill();
+    g.strokeStyle = 'rgba(40,50,20,.5)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-L / 2, 0); g.lineTo(L / 2, 0); g.stroke();
+    g.restore();
+  }
+});
+leafTex.wrapS = leafTex.wrapT = THREE.ClampToEdgeWrapping;
+// Soft round sprite for dust motes.
+const moteTex = canvasTex(64, 64, (g, w, h) => {
+  const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+  gr.addColorStop(0, 'rgba(255,240,210,1)'); gr.addColorStop(1, 'rgba(255,240,210,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+
+/* ---------- Materials ---------- */
+function std(color, roughness, o = {}) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness, metalness: o.metalness || 0, map: o.map || null, flatShading: !!o.flat });
+  if (o.tile) m.userData.tile = o.tile;
+  return m;
+}
+const glow = (c, i) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: i, roughness: 0.4 });
+const cloth = (color, sheen, bump = weaveTex, bs = 1.2) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.92, sheen: 1, sheenRoughness: 0.6, sheenColor: new THREE.Color(sheen), bumpMap: bump, bumpScale: bs });
+const M = {
+  plaster: pbr('white_stucco', { tile: 3, color: 0xf6f2ea, normal: 0.9 }),
+  slab: pbr('white_stucco', { tile: 3, color: 0xeeeae2, normal: 0.9 }),
+  oak: pbr('laminate_floor_02', { tile: 2.6, coat: 0.45 }),
+  clad: pbr('japanese_cedar_planks', { tile: 2.2, color: 0xd9c2a8 }),
+  walnut: pbr('black_walnut_veneer_01', { tile: 1.4, coat: 0.6 }),
+  frame: std(0x1d1c1a, 0.38, { metalness: 0.7 }),
+  black: std(0x0e0e0e, 0.2, { metalness: 0.4 }),
+  fabric: cloth(0xe4dccd, 0xfff6e8, boucleTex, 2.2),
+  fabricDark: cloth(0x6b625a, 0x9a8f84),
+  leather: pbr('brown_leather', { tile: 0.8 }),
+  linen: cloth(0xf2eee8, 0xffffff),
+  throw: cloth(0x9c7b5b, 0xd8b896),
+  rug: new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: rugTex, roughness: 1, sheen: 1, sheenColor: new THREE.Color(0xf0e4d0), sheenRoughness: 0.8, bumpMap: weaveTex, bumpScale: 1.5 }),
+  marble: Object.assign(new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: marbleTex, roughness: 0.16, clearcoat: 0.8, clearcoatRoughness: 0.12 }), { userData: { tile: 1.6 } }),
+  travertine: pbr('white_sandstone_blocks_02', { tile: 3.2, color: 0xe9dcc6, normal: 1.4 }),
+  sheer: new THREE.MeshPhysicalMaterial({ color: 0xf7f1e6, roughness: 0.9, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false, sheen: 1, sheenColor: new THREE.Color(0xffffff) }),
+  cove: glow(0xffd39a, 2.4),
+  mosaic: std(0xffffff, 0.15, { map: mosaicTex, tile: 1.2 }),
+  cabinet: std(0x34403a, 0.6),
+  cabinetLight: std(0xe6dfd2, 0.6),
+  stone: pbr('marble_01', { tile: 2.2, coat: 0.35 }),
+  wall: pbr('white_sandstone_blocks_02', { tile: 2.4 }),
+  paver: pbr('rectangular_paving', { tile: 2.4 }),
+  grass: pbr('leafy_grass', { repeat: 0.25, color: 0x9fbc72 }),
+  hedge: pbr('leafy_grass', { tile: 1.1, color: 0x6c8a4a, normal: 2 }),
+  deck: pbr('wood_floor', { tile: 2.2, color: 0xc9a07a }),
+  coping: pbr('marble_01', { tile: 1.5 }),
+  brass: std(0xc9a063, 0.28, { metalness: 1 }),
+  bronze: std(0x7a5a3a, 0.35, { metalness: 1 }),
+  pot: std(0xb9a58f, 0.8),
+  trunk: std(0x5a4636, 1),
+  art: std(0xffffff, 0.9, { map: artTex }),
+  warm: glow(0xffe0ad, 3),
+  fire: glow(0xff7a2a, 4),
+  bollard: glow(0xffd9a0, 2.5),
+};
+M.glass = new THREE.MeshPhysicalMaterial({
+  // Blended in linear HDR before tone mapping (post chain), so reflections are kept low or panes turn milky.
+  color: 0xc4dbe4, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.12,
+  envMapIntensity: 0.35, depthWrite: false, side: THREE.DoubleSide,
+});
+// Pool water: a clear, reflective surface over a real tiled basin (see Pool terrace).
+const ripple = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#808080'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 70; i++) {
+    const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    const x = rand() * w, y = rand() * h, r = 10 + rand() * 40;
+    g.save(); g.translate(x, y); g.scale(r, r * (0.4 + rand() * 0.4));
+    gr.addColorStop(0, `rgba(${rand() > 0.5 ? '255,255,255' : '0,0,0'},.25)`); gr.addColorStop(1, 'rgba(128,128,128,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, Math.PI * 2); g.fill(); g.restore();
+  }
+});
+ripple.colorSpace = THREE.NoColorSpace;
+ripple.repeat.set(2.5, 1.25);
+M.water = new THREE.MeshPhysicalMaterial({
+  color: 0x6fc4d4, roughness: 0.03, metalness: 0, transparent: true, opacity: 0.5,
+  bumpMap: ripple, bumpScale: 2.5, envMapIntensity: 1.8, specularIntensity: 1, depthWrite: false,
+});
+M.caustic = new THREE.MeshBasicMaterial({ map: causticTex, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, color: 0xbff4ff });
+causticTex.repeat.set(2.5, 1.25);
+// Foliage uses Lambert shading: far cheaper per pixel than PBR, and leaves don't need specular.
+// A touch of emissive stands in for light scattering through leaves, so backlit trees don't go black.
+M.leaf = new THREE.MeshLambertMaterial({ map: leafTex, alphaTest: 0.5, side: THREE.DoubleSide, emissive: 0x24331a });
+const MOBILE = matchMedia('(max-width: 820px)').matches;
+const leafMats = [0x7d9a56, 0x8aa35c, 0x6f8c4c, 0x95ab66].map(c => pbr('leafy_grass', { repeat: 0.6, color: c, normal: 2.5 }));
+
+/* ---------- Geometry helpers ---------- */
+// Scale box UVs to world size so textures tile per metre instead of stretching.
+function worldUV(geo, w, h, d, s) {
+  const uv = geo.attributes.uv;
+  const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) {
+    const i = f * 4 + v;
+    uv.setXY(i, uv.getX(i) * dims[f][0] / s, uv.getY(i) * dims[f][1] / s);
+  }
+}
+// Box from min/max coordinates.
+function blk(x0, x1, y0, y1, z0, z1, mat, parent = world) {
+  const w = x1 - x0, h = y1 - y0, d = z1 - z0;
+  const g = new THREE.BoxGeometry(w, h, d);
+  if (mat.userData.tile) worldUV(g, w, h, d, mat.userData.tile);
+  const m = new THREE.Mesh(g, mat);
+  m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  m.castShadow = m.receiveShadow = !mat.transparent;
+  if (mat.transparent) noAO.push(m);
+  parent.add(m);
+  return m;
+}
+// Soft-edged box (upholstery, bedding, stone plinths). UVs are per face, so use untiled materials.
+function rblk(x0, x1, y0, y1, z0, z1, mat, r = 0.04, parent = world) {
+  const w = x1 - x0, h = y1 - y0, d = z1 - z0;
+  const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.01, h / 2.01, d / 2.01)), mat);
+  m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  m.castShadow = m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+// Objects hidden while GTAO builds its depth/normal buffers (glass, water, alpha cards, particles).
+const noAO = [];
+function cyl(rt, rb, h, x, y, z, mat, parent = world, seg = 24) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
+  m.position.set(x, y, z);
+  m.castShadow = m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+function sphere(r, x, y, z, mat, parent = world) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), mat);
+  m.position.set(x, y, z);
+  parent.add(m);
+  return m;
+}
+// Framed glazing along whichever axis is longer; `open` leaves a gap (open slider).
+function glazing(x0, x1, y0, y1, z0, z1, { mull = 1.8, open = null } = {}) {
+  const alongX = (x1 - x0) > (z1 - z0);
+  const L0 = alongX ? x0 : z0, L1 = alongX ? x1 : z1;
+  const c = alongX ? (z0 + z1) / 2 : (x0 + x1) / 2;
+  const f = 0.07;
+  const seg = (a, b, ya, yb, mat, th) => alongX
+    ? blk(a, b, ya, yb, c - th / 2, c + th / 2, mat)
+    : blk(c - th / 2, c + th / 2, ya, yb, a, b, mat);
+  seg(L0, L1, y0, y0 + f, M.frame, 0.12);
+  seg(L0, L1, y1 - f, y1, M.frame, 0.12);
+  const n = Math.max(1, Math.round((L1 - L0) / mull));
+  for (let i = 0; i <= n; i++) {
+    const p = Math.min(L1 - f, Math.max(L0, L0 + (L1 - L0) * i / n - f / 2));
+    seg(p, p + f, y0, y1, M.frame, 0.12);
+  }
+  if (open) {
+    seg(L0, open[0], y0 + f, y1 - f, M.glass, 0.02);
+    seg(open[1], L1, y0 + f, y1 - f, M.glass, 0.02);
+  } else {
+    seg(L0, L1, y0 + f, y1 - f, M.glass, 0.02);
+  }
+}
+function chair(x, y, z, ry) {
+  // Upholstered dining chair: bronze legs, walnut seat frame, soft bouclé seat and curved-feel back
+  const g = new THREE.Group();
+  for (const [a, b] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) cyl(0.014, 0.01, 0.44, a, 0.22, b, M.bronze, g, 8);
+  rblk(-0.24, 0.24, 0.42, 0.47, -0.23, 0.23, M.walnut, 0.015, g);
+  rblk(-0.23, 0.23, 0.47, 0.55, -0.22, 0.2, M.fabric, 0.04, g);
+  rblk(-0.23, 0.23, 0.5, 0.9, 0.17, 0.25, M.fabric, 0.04, g);
+  g.position.set(x, y, z); g.rotation.y = ry;
+  world.add(g);
+}
+function stool(x, y, z) {
+  cyl(0.2, 0.2, 0.06, x, y + 0.75, z, M.leather);
+  cyl(0.025, 0.025, 0.72, x, y + 0.36, z, M.black);
+  cyl(0.18, 0.18, 0.02, x, y + 0.01, z, M.black);
+}
+// Scanned glTF models (buffers embedded, saved as .json) from assets/models/<id>, loaded once and cloned.
+const modelCache = {};
+function model(id) {
+  return modelCache[id] ||= new Promise(resolve => gltfLoader.load(`assets/models/${id}/${id}.json`, g => {
+    g.scene.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+    resolve(g.scene);
+  }, undefined, () => resolve(null)));
+}
+// Real-world scale by default; `height` rescales to fit, `hang` aligns the model's top to y.
+async function place(id, x, y, z, { ry = 0, height = 0, scale = 1, hang = false } = {}) {
+  const src = await model(id);
+  if (!src) return null;
+  const box = new THREE.Box3().setFromObject(src);
+  const s = height ? height / (box.max.y - box.min.y) : scale;
+  const o = src.clone();
+  o.scale.setScalar(s);
+  o.rotation.y = ry;
+  o.position.set(x, hang ? y - box.max.y * s : y - box.min.y * s, z);
+  world.add(o);
+  return o;
+}
+const topOf = o => new THREE.Box3().setFromObject(o).max.y;
+// Many copies of one model as GPU instances (one draw call per sub-mesh): items = [x, y, z, height, ry].
+async function scatter(id, items, { shadow = true, maxTris = Infinity } = {}) {
+  const src = await model(id);
+  if (!src || !items.length) return;
+  src.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(src);
+  const H = box.max.y - box.min.y;
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  src.traverse(mesh => {
+    if (!mesh.isMesh) return;
+    const tris = (mesh.geometry.index ? mesh.geometry.index.count : mesh.geometry.attributes.position.count) / 3;
+    if (tris > maxTris) return; // scanned plants carry very dense variants; keep the light ones
+    const inst = new THREE.InstancedMesh(mesh.geometry, mesh.material, items.length);
+    items.forEach(([x, y, z, h, ry], i) => {
+      const s = h / H;
+      m4.compose(new THREE.Vector3(x, y - box.min.y * s, z), q.setFromAxisAngle(up, ry), new THREE.Vector3(s, s, s));
+      inst.setMatrixAt(i, m4.multiply(mesh.matrixWorld));
+    });
+    inst.castShadow = shadow; inst.receiveShadow = true;
+    world.add(inst);
+  });
+}
+let plantN = 0;
+function plant(x, y, z, s = 1) {
+  const tall = plantN++ % 3 !== 2;
+  place(tall ? 'potted_plant_02' : 'potted_plant_04', x, y, z, { height: (tall ? 1.05 : 0.55) * s, ry: rand() * 6 });
+}
+function pendant(x, z, top, drop, r = 0.13) {
+  cyl(0.006, 0.006, drop, x, top - drop / 2, z, M.black, world, 6);
+  sphere(r, x, top - drop - r * 0.6, z, M.warm);
+}
+function downlight(x, y, z) {
+  const m = cyl(0.07, 0.07, 0.01, x, y - 0.005, z, M.warm, world, 16);
+  m.castShadow = false;
+}
+// Lumpy crown volume: icosphere pushed in and out by layered sine noise (no facets).
+function lumpy(detail = 4, amp = 0.22, f = 2.3) {
+  // Weld the icosphere's vertices first so normals are smooth (no facets), then add spherical UVs.
+  let g = new THREE.IcosahedronGeometry(1, detail);
+  g.deleteAttribute('normal'); g.deleteAttribute('uv');
+  g = mergeVertices(g);
+  const p = g.attributes.position, v = new THREE.Vector3(), uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    uv[i * 2] = Math.atan2(v.z, v.x) / (Math.PI * 2) + 0.5; uv[i * 2 + 1] = Math.asin(THREE.MathUtils.clamp(v.y, -1, 1)) / Math.PI + 0.5;
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  const ph = rand() * 10;
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const n = Math.sin(v.x * f + ph) * Math.cos(v.y * f * 1.3 + ph) * Math.sin(v.z * f * 0.9 - ph)
+      + 0.5 * Math.sin(v.x * f * 2.7 - ph) * Math.sin(v.z * f * 3.1 + v.y * 2);
+    v.multiplyScalar(1 + n * amp);
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+// Crown cores get a finely tiled leaf texture so they read as foliage, not stone.
+const foliageTex = texLoader.load('assets/tex/leafy_grass/diff.jpg');
+foliageTex.colorSpace = THREE.SRGBColorSpace; foliageTex.wrapS = foliageTex.wrapT = THREE.RepeatWrapping; foliageTex.repeat.set(5, 5);
+const crownMat = new THREE.MeshLambertMaterial({ color: 0x5b7840, map: foliageTex, emissive: 0x18230f });
+// Every tree part is collected here and drawn as a handful of instanced meshes (see buildLeafCards).
+const leafCards = [], crowns = [], woods = [];
+const Y = new THREE.Vector3(0, 1, 0);
+function tree(x, z, s = 1, density = 1) {
+  const H = 3.0 * s;
+  woods.push([new THREE.Vector3(x, H / 2, z), new THREE.Quaternion(), new THREE.Vector3(s, H, s)]);
+  const lobes = [];
+  for (let i = 0; i < 4; i++) {
+    const a = rand() * Math.PI * 2, d = i ? (0.8 + rand() * 0.6) * s : 0;
+    const c = new THREE.Vector3(x + Math.cos(a) * d, H + (i ? 1.0 + rand() * 1.1 : 1.7) * s, z + Math.sin(a) * d);
+    const r = (i ? 1.2 + rand() * 0.5 : 1.75) * s;
+    lobes.push([c, r]);
+    if (i) { // branch from the trunk top to each lobe
+      const from = new THREE.Vector3(x, H * 0.82, z), dir = c.clone().sub(from), len = dir.length();
+      woods.push([from.clone().addScaledVector(dir, 0.5), new THREE.Quaternion().setFromUnitVectors(Y, dir.clone().normalize()), new THREE.Vector3(0.35 * s, len, 0.35 * s)]);
+    }
+    crowns.push([c, new THREE.Quaternion().setFromAxisAngle(Y, rand() * 6.3), new THREE.Vector3(r * 0.82, r * 0.72, r * 0.82)]);
+  }
+  // Leaf cards scattered over the lobe shells; lighter on the sun side and top.
+  const q = new THREE.Quaternion(), e = new THREE.Euler(), dir = new THREE.Vector3();
+  const n = Math.round(520 * s * density);
+  for (let i = 0; i < n; i++) {
+    const [c, r] = lobes[i % lobes.length];
+    dir.set(rand() - 0.5, rand() - 0.35, rand() - 0.5).normalize();
+    const p = c.clone().addScaledVector(dir, r * (0.78 + rand() * 0.28));
+    p.y = c.y + (p.y - c.y) * 0.85;
+    e.set(rand() * 6.3, rand() * 6.3, rand() * 6.3); q.setFromEuler(e);
+    const lit = THREE.MathUtils.clamp(0.55 + dir.y * 0.35 + dir.x * 0.15 + rand() * 0.25, 0.35, 1.15);
+    const col = new THREE.Color().setHSL(0.21 + rand() * 0.05, 0.42 + rand() * 0.15, 0.2 + 0.22 * lit);
+    leafCards.push([p, (0.55 + rand() * 0.45) * s / Math.sqrt(density), q.clone(), col, density >= 1]);
+  }
+}
+// Clipped shrub: leaf-card shell over a dark lumpy core, same look as the trees but cheap.
+function bush(x, z, h) {
+  const r = h * 0.62;
+  const lobes = [];
+  for (let i = 0; i < 3; i++) {
+    const a = rand() * 6.3, d = i ? r * 0.45 : 0;
+    const c = new THREE.Vector3(x + Math.cos(a) * d, r * (0.75 + rand() * 0.2), z + Math.sin(a) * d);
+    const rr = r * (i ? 0.75 : 1);
+    lobes.push([c, rr]);
+    crowns.push([c, new THREE.Quaternion().setFromAxisAngle(Y, rand() * 6.3), new THREE.Vector3(rr * 0.85, rr * 0.75, rr * 0.85)]);
+  }
+  const q = new THREE.Quaternion(), e = new THREE.Euler(), dir = new THREE.Vector3();
+  for (let i = 0, n = Math.round(300 * h); i < n; i++) {
+    const [c, rr] = lobes[i % 3];
+    dir.set(rand() - 0.5, rand() - 0.2, rand() - 0.5).normalize();
+    const p = c.clone().addScaledVector(dir, rr * (0.8 + rand() * 0.25));
+    e.set(rand() * 6.3, rand() * 6.3, rand() * 6.3); q.setFromEuler(e);
+    const lit = THREE.MathUtils.clamp(0.55 + dir.y * 0.35 + dir.x * 0.15 + rand() * 0.25, 0.35, 1.15);
+    leafCards.push([p, 0.3 + rand() * 0.2, q.clone(), new THREE.Color().setHSL(0.22 + rand() * 0.05, 0.42 + rand() * 0.15, 0.26 + 0.22 * lit), true]);
+  }
+}
+function buildLeafCards() {
+  const m4 = new THREE.Matrix4(), sc = new THREE.Vector3(), card = new THREE.PlaneGeometry(1, 1);
+  // Near trees' leaves cast dappled shadows; the distant ring sits outside the shadow camera, so it skips the shadow pass.
+  for (const cast of [true, false]) {
+    const list = leafCards.filter(l => l[4] === cast);
+    const inst = new THREE.InstancedMesh(card, M.leaf, list.length);
+    list.forEach(([p, s, q, c], i) => { m4.compose(p, q, sc.setScalar(s)); inst.setMatrixAt(i, m4); inst.setColorAt(i, c); });
+    inst.castShadow = cast; inst.receiveShadow = true;
+    world.add(inst); noAO.push(inst);
+  }
+  const many = (geo, mat, list) => {
+    const im = new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach(([p, q, s], i) => im.setMatrixAt(i, m4.compose(p, q, s)));
+    im.castShadow = im.receiveShadow = true;
+    world.add(im);
+    return im;
+  };
+  many(lumpy(3), crownMat, crowns).renderOrder = -1; // opaque cores first: fills depth so hidden leaf cards are rejected early
+  many(new THREE.CylinderGeometry(0.11, 0.22, 1, 10), M.trunk, woods);
+}
+function lounger(x, y, z) {
+  const g = new THREE.Group();
+  blk(-1, 1, 0.22, 0.3, -0.36, 0.36, M.walnut, g);
+  for (const lx of [-0.9, 0.9]) for (const lz of [-0.3, 0.3]) blk(lx - 0.03, lx + 0.03, 0, 0.22, lz - 0.03, lz + 0.03, M.walnut, g);
+  blk(-0.35, 0.98, 0.3, 0.4, -0.33, 0.33, M.linen, g);
+  const back = blk(-0.38, 0.38, -0.05, 0.05, -0.33, 0.33, M.linen, g);
+  back.position.set(-0.62, 0.58, 0);
+  back.rotation.z = -0.75;
+  g.position.set(x, y, z);
+  world.add(g);
+}
+
+// Gathered sheer curtain, `w` wide, hung from y1 to y0. Faces +Z before `ry`.
+const time = { value: 0 };
+M.sheer.onBeforeCompile = sh => {
+  sh.uniforms.uTime = time;
+  sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+    `#include <begin_vertex>
+     transformed.z += sin(position.y * 1.7 + uTime * 0.7 + position.x * 3.0) * 0.025 * (1.0 - uv.y);`);
+};
+function curtain(x, z, w, y0, y1, ry) {
+  const g = new THREE.PlaneGeometry(w, y1 - y0, Math.round(w * 40), 8), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 22) * 0.045 + Math.sin(p.getX(i) * 7.3) * 0.02);
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, M.sheer);
+  m.position.set(x, (y0 + y1) / 2, z); m.rotation.y = ry;
+  m.renderOrder = 2;
+  world.add(m); noAO.push(m);
+  // Track at the top
+  return m;
+}
+// Fluted (reeded) panel: vertical half-round reeds across a wall face. `axis` = direction the reeds repeat along.
+function fluted(x0, x1, y0, y1, z0, z1, mat, pitch = 0.045) {
+  const alongX = (x1 - x0) > (z1 - z0);
+  const L = alongX ? x1 - x0 : z1 - z0, n = Math.floor(L / pitch), h = y1 - y0;
+  const inst = new THREE.InstancedMesh(new THREE.CylinderGeometry(pitch * 0.48, pitch * 0.48, h, 10, 1, false, 0, Math.PI * 2), mat, n);
+  const m4 = new THREE.Matrix4();
+  for (let i = 0; i < n; i++) {
+    const t = (alongX ? x0 : z0) + (i + 0.5) * pitch;
+    m4.makeTranslation(alongX ? t : (x0 + x1) / 2, (y0 + y1) / 2, alongX ? (z0 + z1) / 2 : t);
+    inst.setMatrixAt(i, m4);
+  }
+  inst.castShadow = inst.receiveShadow = true;
+  world.add(inst);
+  return inst;
+}
+// Recolour a scanned model's materials (drop the printed pattern, keep its normal/roughness detail).
+function retint(o, color, keepMap = false) {
+  o?.traverse(c => {
+    if (!c.isMesh) return;
+    c.material = c.material.clone();
+    if (!keepMap) c.material.map = null;
+    c.material.color.set(color);
+    c.material.needsUpdate = true;
+  });
+}
+
+/* ---------- Levels ---------- */
+const F = 0.15;          // ground floor finish
+const C1 = 3.4;          // ground ceiling
+const S2 = 3.7;          // upper slab top
+const U = S2 + 0.02;     // upper floor finish
+const C2 = 6.6;          // upper ceiling
+
+/* ---------- Site ---------- */
+// Lawn with a cut-out where the pool basin sits (shape UVs are in metres).
+const POOL = { x0: -3, x1: 7, z0: -15, z1: -10, depth: 1.6 };
+{
+  const sh = new THREE.Shape([new THREE.Vector2(-250, -250), new THREE.Vector2(250, -250), new THREE.Vector2(250, 250), new THREE.Vector2(-250, 250)]);
+  // Shape is drawn in the XY plane and rotated to lie flat (y -> -z).
+  sh.holes.push(new THREE.Path([new THREE.Vector2(POOL.x0, -POOL.z0), new THREE.Vector2(POOL.x0, -POOL.z1), new THREE.Vector2(POOL.x1, -POOL.z1), new THREE.Vector2(POOL.x1, -POOL.z0)]));
+  const ground = new THREE.Mesh(new THREE.ShapeGeometry(sh), M.grass);
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  world.add(ground);
+}
+
+// Distant layers: a ring of full trees, a soft canopy band behind it, then low hills fading into haze.
+{
+  for (let i = 0; i < 32; i++) {
+    const a = i / 32 * Math.PI * 2 + rand() * 0.12, r = 46 + rand() * 30;
+    tree(Math.cos(a) * r, Math.sin(a) * r, 1.4 + rand() * 0.8, 0.28);
+  }
+  for (let i = 0; i < 40; i++) { // second, larger ring further out
+    const a = i / 40 * Math.PI * 2 + 0.08 + rand() * 0.1, r = 84 + rand() * 26;
+    tree(Math.cos(a) * r, Math.sin(a) * r, 1.7 + rand() * 0.8, 0.18);
+  }
+  const geo = lumpy(3, 0.16, 5.5);
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: foliageTex });
+  const count = 150;
+  const inst = new THREE.InstancedMesh(geo, mat, count);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
+  for (let i = 0; i < count; i++) {
+    const a = rand() * Math.PI * 2, r = 125 + rand() * 50;
+    const sc = 3.5 + rand() * 3.5;
+    p.set(Math.cos(a) * r, sc * 1.1, Math.sin(a) * r);
+    s.set(sc, sc * (0.8 + rand() * 0.35), sc);
+    q.setFromAxisAngle(Y, rand() * 6);
+    inst.setMatrixAt(i, m4.compose(p, q, s));
+    inst.setColorAt(i, c.setHSL(0.25 + rand() * 0.04, 0.35 + rand() * 0.12, 0.42 + rand() * 0.12));
+  }
+  world.add(inst);
+  const hillMat = new THREE.MeshLambertMaterial({ color: 0x8c9c84 });
+  for (let i = 0; i < 11; i++) {
+    const a = i / 11 * Math.PI * 2 + rand() * 0.3, r = 235 + rand() * 40;
+    const h = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), hillMat);
+    h.scale.set(95 + rand() * 60, 9 + rand() * 9, 40 + rand() * 15);
+    h.position.set(Math.cos(a) * r, -2, Math.sin(a) * r);
+    h.rotation.y = -a + Math.PI / 2;
+    world.add(h);
+  }
+}
+
+// Manicured lawn: broad mowing stripes plus large-scale colour drift, so the grass never reads as one flat tile.
+M.grass.onBeforeCompile = sh => {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWorldP;')
+    .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWorldP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWorldP;')
+    .replace('#include <map_fragment>', `#include <map_fragment>
+      float stripe = step(0.5, fract(vWorldP.x / 3.2)) * smoothstep(60.0, 20.0, length(vWorldP.xz));
+      float drift = sin(vWorldP.x * 0.045 + 1.3) * sin(vWorldP.z * 0.06) * 0.5 + sin(vWorldP.x * 0.13 - vWorldP.z * 0.09) * 0.25;
+      diffuseColor.rgb *= (0.93 + stripe * 0.12) * (1.0 + drift * 0.14);`);
+};
+
+// Boundary wall with gaps for path and driveway
+blk(-40, -1.3, 0, 0.7, 26, 26.4, M.wall);
+blk(1.3, 9.4, 0, 0.7, 26, 26.4, M.wall);
+blk(14.6, 40, 0, 0.7, 26, 26.4, M.wall);
+
+// Entry path + bollards + hedges
+for (let z = 7.4; z < 26; z += 0.95) blk(-0.8, 0.8, 0, 0.05, z - 0.32, z + 0.32, M.paver);
+for (const z of [9, 13, 17, 21, 25]) for (const x of [-1.5, 1.5]) {
+  cyl(0.07, 0.07, 0.65, x, 0.325, z, M.frame, world, 12);
+  const cap = cyl(0.06, 0.06, 0.08, x, 0.6, z, M.bollard, world, 12);
+  cap.castShadow = false;
+}
+for (let z = 8.5; z < 24; z += 3.2) {
+  blk(-2.6, -2.0, 0, 0.6, z, z + 2.6, M.hedge);
+  blk(2.0, 2.6, 0, 0.6, z, z + 2.6, M.hedge);
+}
+
+// Driveway
+blk(9.6, 14.4, 0, 0.03, 2, 45, M.paver);
+
+// Trees
+for (const [x, z, s] of [[-10, 17, 1.1], [-17, 6, 1.3], [-19, -8, 1.2], [-14, -21, 1.4], [16, -19, 1.3], [21, -5, 1.2], [20, 13, 1.1], [-26, 18, 1.4], [27, 24, 1.2], [-13, -12, 0.9], [-33, 2, 1.5], [33, 6, 1.4], [-6, -27, 1.2], [9, -29, 1.3]]) tree(x, z, s);
+
+// Planting layers: big shrubs anchor corners, ornamental grasses and ferns soften every edge.
+for (const [x, z, h] of [[-10.6, 6.6, 1.8], [-11, -3, 2.1], [16.2, 2.8, 1.6], [-3.6, 25, 1.1], [3.6, 25, 1.1], [8.6, 25, 1.2], [15.8, 25, 1.2], [-10.5, -16.5, 1.9], [10.4, -16, 1.7], [-10.4, 13, 1.4], [-18, 14, 1.5], [24, -2, 1.8]]) bush(x, z, h);
+{
+  const grasses = [];
+  for (let z = 8.8; z < 24; z += 1.05) for (const x of [-2.85, 2.85]) grasses.push([x + (rand() - 0.5) * 0.15, 0, z, 0.5 + rand() * 0.2, rand() * 6]);
+  for (let x = -8.6; x < 8.6; x += 1.15) if (Math.abs(x) > 1.4) grasses.push([x, 0, 7.55, 0.55 + rand() * 0.15, rand() * 6]);
+  scatter('grass_medium_01', grasses, { shadow: false, maxTris: 900 });
+  scatter('fern_02', [[-1.6, 7.6], [1.6, 7.6], [-9.6, 4.5], [-9.6, 0.5], [-9.6, -3.5], [9.3, 4.3]].map(([x, z]) => [x, 0, z, 0.5, rand() * 6]));
+  const small = [[], []];
+  for (let i = 0; i < 10; i++) {
+    const a = rand() * Math.PI * 2, r = 1.2 + rand() * 1.4, t = [[-10, 17], [-17, 6], [20, 13], [21, -5]][i % 4];
+    small[i % 2].push([t[0] + Math.cos(a) * r, 0, t[1] + Math.sin(a) * r, i % 2 ? 0.45 : 0.25, rand() * 6]);
+  }
+  scatter('shrub_03', [...small[0], ...small[1]], { shadow: false, maxTris: 2000 });
+}
+buildLeafCards();
+
+/* ---------- House: ground floor ---------- */
+blk(-9, 9, 0, 0.12, -6, 6, M.slab);
+blk(-8.75, 8.75, 0.12, F, -5.75, 5.75, M.oak);
+blk(-1, 1, 0, 0.12, 6, 7.1, M.stone); // entry step
+
+// Front wall (z = 6)
+blk(-9, -8, F, C1, 5.75, 6, M.plaster);
+glazing(-8, -1.2, F, C1, 5.8, 5.95);
+blk(-1.2, -0.7, F, C1, 5.75, 6, M.plaster);
+blk(-0.7, 0.7, 2.7, C1, 5.75, 6, M.plaster);
+blk(0.7, 1.6, F, C1, 5.75, 6, M.plaster);
+glazing(1.6, 8.2, F, C1, 5.8, 5.95);
+blk(8.2, 9, F, C1, 5.75, 6, M.plaster);
+// Pivot door, swung open
+{
+  const door = new THREE.Group();
+  blk(0, 1.4, 0, 2.55, -0.03, 0.03, M.walnut, door);
+  blk(1.15, 1.19, 0.9, 1.6, -0.08, -0.03, M.brass, door);
+  door.position.set(-0.7, F, 5.87);
+  door.rotation.y = 1.3;
+  world.add(door);
+}
+// Sconces
+for (const x of [-1.05, 1.05]) blk(x - 0.06, x + 0.06, 2.0, 2.35, 6.0, 6.06, M.warm);
+// Warm LED line under the cantilever soffit, and a brass reveal along the slab edge
+blk(-9.4, 1.4, C1 - 0.012, C1, 6.6, 6.66, M.cove);
+blk(-9.5, 1.5, C1 + 0.12, C1 + 0.14, 6.8, 6.82, M.brass);
+// Planters
+blk(-9, -1.6, 0, 0.45, 6.1, 7.2, M.stone);
+blk(-8.9, -1.7, 0.45, 0.95, 6.2, 7.1, M.hedge);
+blk(1.6, 8.8, 0, 0.45, 6.1, 7.2, M.stone);
+blk(1.7, 8.7, 0.45, 0.95, 6.2, 7.1, M.hedge);
+
+// Back wall (z = -6), all glass sliders
+blk(-9, -8.6, F, C1, -6, -5.75, M.plaster);
+glazing(-8.6, 8.6, F, C1, -5.95, -5.8, { mull: 2.2, open: [-3.4, -1.2] });
+blk(8.6, 9, F, C1, -6, -5.75, M.plaster);
+// Side walls
+blk(-9, -8.75, F, C1, -5.75, 5.75, M.plaster);
+blk(8.75, 9, F, C1, -5.75, 5.75, M.plaster);
+
+// Slab between floors, with stair void (x -1..1, z -5..0.6)
+blk(-9.5, -1, C1, S2, -6.2, 6.8, M.slab);
+blk(-1, 1, C1, S2, 0.6, 6.8, M.slab);
+blk(-1, 1, C1, S2, -6.2, -5.0, M.slab);
+blk(1, 1.5, C1, S2, -6.2, 6.8, M.slab);
+blk(1.5, 9.2, C1, S2, -6.2, 6.2, M.slab);
+// Roof terrace parapet over the kitchen wing
+blk(1.5, 9.2, S2, S2 + 0.35, 5.95, 6.2, M.plaster);
+blk(1.5, 9.2, S2, S2 + 0.35, -6.2, -5.95, M.plaster);
+blk(8.95, 9.2, S2, S2 + 0.35, -5.95, 5.95, M.plaster);
+
+// Stair feature wall + floating steps
+blk(-1.25, -1.04, F, C1, -5.75, 0.5, M.clad);
+fluted(-1.04, -1.0, F, C1, -5.75, 0.5, M.walnut);
+blk(-1.28, -1.25, 1.2, 2.7, -4.3, -1.6, M.art);
+blk(-1.3, -1.28, 1.17, 2.73, -4.33, -1.57, M.brass); // thin brass float frame behind the canvas
+{
+  const n = 18, rise = (S2 - F) / n;
+  for (let k = 0; k < n; k++) {
+    const top = F + (k + 1) * rise, zc = 0.25 - k * 0.3;
+    blk(-1.0, 0.9, top - 0.06, top, zc - 0.16, zc + 0.16, M.walnut);
+  }
+}
+
+// Living room
+// Fireplace wall: book-matched marble framed by brass reveals, fluted walnut either side, grazed by a cove light
+blk(-8.75, -8.6, F, C1, -2.6, 3.6, M.stone);
+for (const z of [-2.62, 3.6]) blk(-8.62, -8.58, F, C1, z, z + 0.02, M.brass);
+fluted(-8.75, -8.7, F, C1, -5.75, -2.62, M.walnut, 0.05);
+fluted(-8.75, -8.7, F, C1, 3.62, 5.75, M.walnut, 0.05);
+blk(-8.6, -8.42, C1 - 0.1, C1, -5.75, 5.75, M.plaster);          // dropped cove pelmet
+blk(-8.44, -8.42, C1 - 0.13, C1 - 0.1, -5.6, 5.6, M.cove);       // hidden LED grazing the wall
+blk(-8.6, -8.55, 0.55, 1.2, -0.6, 1.6, M.black);
+blk(-8.58, -8.54, 0.62, 0.8, -0.4, 1.4, M.fire);
+blk(-8.6, -8.55, 1.75, 2.65, -0.9, 1.9, M.black);
+// Floating marble hearth bench with a shadow gap beneath
+blk(-8.6, -8.05, F, F + 0.06, -1.4, 2.4, M.black);
+rblk(-8.6, -7.9, F + 0.06, F + 0.34, -1.6, 2.6, M.stone, 0.015);
+// Layered rugs: a large knotted field and a smaller hide-tone runner on top
+rblk(-8.0, -3.3, F, F + 0.018, -2.8, 3.8, M.rug, 0.008);
+const runner = rblk(-7.2, -5.0, F + 0.018, F + 0.028, -0.6, 1.9, cloth(0x8a7058, 0xc8ab8a, boucleTex, 1.5), 0.004);
+runner.rotation.y = 0.12;
+// Modular bouclé L-sofa facing the fire: recessed plinth, soft base, loose seat and back cushions
+blk(-4.5, -3.65, F, F + 0.07, -0.8, 3.4, M.black);
+blk(-6.15, -4.5, F, F + 0.07, 2.4, 3.4, M.black);
+rblk(-4.62, -3.55, F + 0.07, F + 0.34, -0.92, 3.5, M.fabric, 0.05);
+rblk(-6.3, -4.6, F + 0.07, F + 0.34, 2.3, 3.5, M.fabric, 0.05);
+for (const [a, b] of [[-0.88, 0.12], [0.14, 1.14], [1.16, 2.16], [2.18, 3.2]]) {
+  rblk(-4.6, -3.86, F + 0.34, F + 0.5, a, b, M.fabric, 0.07);
+  rblk(-3.86, -3.57, F + 0.34, F + 0.86, a, b, M.fabric, 0.09);
+}
+rblk(-6.28, -4.62, F + 0.34, F + 0.5, 2.32, 3.21, M.fabric, 0.07);
+for (const [a, b] of [[-6.28, -5.46], [-5.44, -4.62]]) rblk(a, b, F + 0.34, F + 0.86, 3.21, 3.49, M.fabric, 0.09);
+rblk(-4.62, -3.55, F + 0.07, F + 0.62, -1.14, -0.9, M.fabric, 0.06);   // arm
+rblk(-6.52, -6.28, F + 0.07, F + 0.62, 2.3, 3.5, M.fabric, 0.06);     // arm
+rblk(-4.64, -3.53, F + 0.62, F + 0.64, -1.16, -0.4, M.throw, 0.01);   // throw draped over the arm
+rblk(-4.66, -4.62, F + 0.2, F + 0.64, -1.16, -0.4, M.throw, 0.01);
+place('throw_pillows_01', -4.05, F + 0.5, -0.2, { ry: -Math.PI / 2 }).then(o => retint(o, 0xb69a7a));
+place('throw_pillows_01', -4.05, F + 0.5, 2.6, { ry: -Math.PI / 2 - 0.3 }).then(o => retint(o, 0x6d5a48));
+// Coffee table styled with a vase, a turned bowl and a book stack
+place('coffee_table_round_01', -5.85, F, 0.95).then(t => {
+  if (!t) return;
+  const y = topOf(t);
+  place('ceramic_vase_03', -5.6, y, 0.75, { height: 0.32 });
+  place('wooden_bowl_01', -6.15, y, 1.2);
+  rblk(-5.95, -5.6, y, y + 0.03, 1.15, 1.4, M.fabricDark, 0.004);
+  rblk(-5.92, -5.62, y + 0.03, y + 0.055, 1.17, 1.39, M.linen, 0.004);
+});
+// Armchairs angled toward the fire, with a leather ottoman
+place('modern_arm_chair_01', -6.0, F, -1.9, { ry: 0.35 });
+place('modern_arm_chair_01', -7.4, F, -1.7, { ry: 0.75 });
+place('Ottoman_01', -7.35, F, 2.3, { ry: 0.25, height: 0.42 });
+// Media console under the artwork, styled
+place('modern_wooden_cabinet', -1.55, F, -2.95, { ry: -Math.PI / 2 }).then(c => {
+  if (!c) return;
+  const y = topOf(c);
+  place('brass_vase_01', -1.55, y, -3.85, { height: 0.5 });
+  place('book_encyclopedia_set_01', -1.55, y, -2.3, { ry: Math.PI / 2, height: 0.24 });
+  place('ceramic_vase_03', -1.55, y, -1.95, { height: 0.26 });
+});
+// Marble bust on a travertine plinth at the foot of the stair
+rblk(-1.95, -1.5, F, F + 1.0, -0.55, -0.1, M.travertine, 0.01);
+place('marble_bust_01', -1.72, F + 1.0, -0.32, { ry: -Math.PI / 2, height: 0.48 });
+// Walnut slat ceiling over the living room
+{
+  const n = Math.floor(7.3 / 0.1), inst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.07, 11.5), M.walnut, n);
+  const m4 = new THREE.Matrix4();
+  for (let i = 0; i < n; i++) inst.setMatrixAt(i, m4.makeTranslation(-8.55 + i * 0.1, C1 - 0.035, 0));
+  inst.castShadow = inst.receiveShadow = true;
+  world.add(inst);
+  blk(-8.75, -1.3, C1 - 0.006, C1 - 0.001, -5.75, 5.75, std(0x3a2a1e, 0.95)); // dark acoustic felt behind the slats
+}
+// Sheer curtains gathered at the ends of the living-room glass
+curtain(-7.7, 5.62, 1.1, F, C1 - 0.07, Math.PI);
+curtain(-7.7, -5.62, 1.1, F, C1 - 0.07, 0);
+curtain(7.5, -5.62, 0.9, F, C1 - 0.07, 0);
+// Floor lamp
+cyl(0.015, 0.015, 1.55, -3.3, F + 0.78, -1.5, M.brass, world, 8);
+cyl(0.16, 0.22, 0.3, -3.3, F + 1.65, -1.5, M.warm);
+cyl(0.18, 0.18, 0.03, -3.3, F + 0.015, -1.5, M.brass);
+plant(-8.2, F, 5.0, 1.3);
+plant(-2.0, F, -5.2, 1.1);
+plant(-8.2, F, -5.1, 1.0);
+
+// Kitchen
+blk(8.15, 8.75, F, F + 0.9, -5.5, 0.5, M.cabinet);
+blk(8.1, 8.75, F + 0.9, F + 0.94, -5.5, 0.5, M.marble);
+blk(8.72, 8.75, F + 0.94, 2.1, -5.5, 0.5, M.marble);
+blk(8.4, 8.75, 2.1, 3.0, -5.5, -3.6, M.cabinet);
+blk(8.4, 8.75, 2.1, 3.0, -2.3, 0.5, M.cabinet);
+blk(8.3, 8.75, 2.3, 3.4, -3.5, -2.4, M.cabinetLight);
+blk(8.2, 8.7, F + 0.94, F + 0.95, -3.3, -2.6, M.black);
+blk(8.05, 8.75, F, 2.75, 0.5, 1.6, M.cabinet);
+blk(4.0, 6.2, F, F + 0.9, -3.6, -0.8, M.cabinet);
+blk(3.8, 6.3, F + 0.9, F + 0.96, -3.7, -0.7, M.marble);
+blk(6.24, 6.3, F, F + 0.9, -3.7, -0.7, M.marble);
+blk(3.8, 3.86, F, F + 0.9, -3.7, -0.7, M.marble);
+for (const z of [-3.1, -2.2, -1.3]) stool(3.25, F, z);
+for (const z of [-3.2, -2.2, -1.2]) {
+  place('modern_ceiling_lamp_01', 5.05, C1, z, { hang: true });
+  sphere(0.05, 5.05, 2.25, z, M.warm);
+}
+place('wooden_bowl_01', 5.4, F + 0.96, -1.5);
+place('brass_vase_01', 4.6, F + 0.96, -3.2, { height: 0.42 });
+// Under-cabinet light washing the marble splash, brass handle rail
+for (const [a, b] of [[-5.5, -3.6], [-2.3, 0.5]]) blk(8.36, 8.4, 2.08, 2.1, a, b, M.cove);
+blk(8.11, 8.15, F + 0.78, F + 0.8, -5.45, 0.45, M.brass);
+
+// Dining
+blk(3.6, 7.0, F + 0.72, F + 0.77, 2.6, 4.2, M.walnut);
+blk(3.9, 4.0, F, F + 0.72, 2.8, 4.0, M.walnut);
+blk(6.6, 6.7, F, F + 0.72, 2.8, 4.0, M.walnut);
+for (const x of [4.2, 5.3, 6.4]) { chair(x, F, 2.2, Math.PI); chair(x, F, 4.6, 0); }
+blk(4.1, 6.5, 2.55, 2.6, 3.35, 3.45, M.warm);
+for (const x of [4.3, 6.3]) cyl(0.004, 0.004, C1 - 2.6, x, (C1 + 2.6) / 2, 3.4, M.black, world, 4);
+rblk(4.6, 5.0, F + 0.77, F + 0.9, 3.25, 3.55, M.travertine, 0.01);
+place('wooden_bowl_01', 5.75, F + 0.77, 3.4, { scale: 1.3 });
+place('ceramic_vase_03', 4.8, F + 0.9, 3.4, { height: 0.34 });
+plant(8.2, F, 5.1, 1.2);
+plant(2.1, F, 5.1, 0.9);
+
+// Ground-floor downlights
+for (const [x, z] of [[-6.5, -4], [-6.5, 4], [-3, 4.5], [-3, -4]]) downlight(x, C1 - 0.072, z);
+for (const [x, z] of [[2.5, 0], [7, -4.5], [2.5, -4.5]]) downlight(x, C1, z);
+
+/* ---------- House: upper floor (primary suite) ---------- */
+blk(-9.25, -1, S2, U, -5.75, 6.55, M.oak);
+blk(-1, 1.25, S2, U, 0.6, 6.55, M.oak);
+blk(-1, 1.25, S2, U, -5.75, -5.0, M.oak);
+// Walls (timber clad box)
+blk(-9.5, -9.25, S2, C2, -6, 6.8, M.clad);
+blk(1.25, 1.5, S2, C2, -6, 6.8, M.clad);
+blk(-9.25, -8.9, S2, C2, 6.55, 6.8, M.clad);
+glazing(-8.9, 0.9, S2, C2, 6.6, 6.75, { mull: 2.4 });
+blk(0.9, 1.25, S2, C2, 6.55, 6.8, M.clad);
+blk(-9.25, -8.9, S2, C2, -6, -5.75, M.clad);
+glazing(-8.9, -0.5, S2, C2, -5.95, -5.8, { mull: 2.1, open: [-5.0, -3.0] });
+blk(-0.5, 1.25, S2, C2, -6, -5.75, M.clad);
+// Roof with overhang
+blk(-9.9, 1.9, C2, C2 + 0.3, -6.4, 7.2, M.plaster);
+// Glass balustrade around the stair void
+blk(-1.04, -1.0, U, U + 1, -4.95, 0.6, M.glass);
+blk(-1.0, 1.0, U, U + 1, 0.6, 0.64, M.glass);
+blk(1.0, 1.04, U, U + 1, -4.95, 0.64, M.glass);
+blk(-1.05, -0.99, U + 1, U + 1.04, -4.95, 0.62, M.brass);
+// Balcony over the pool
+blk(-8.5, -0.5, C1 + 0.1, S2, -8.2, -6.2, M.slab);
+blk(-8.4, -0.6, S2, U, -8.1, -6.0, M.deck);
+blk(-8.5, -0.5, U, U + 1, -8.2, -8.16, M.glass);
+blk(-8.5, -8.46, U, U + 1, -8.2, -6.0, M.glass);
+blk(-0.54, -0.5, U, U + 1, -8.2, -6.0, M.glass);
+
+// Bed against the west wall
+// Channel-tufted headboard wall in a soft wool, framed in brass
+blk(-9.25, -9.2, U, U + 1.35, -0.75, 3.0, M.walnut);
+for (let i = 0, n = 13; i < n; i++) {
+  const a = -0.7 + i * (3.65 / n);
+  rblk(-9.2, -9.06, U + 0.05, U + 1.3, a + 0.01, a + 3.65 / n - 0.01, M.fabricDark, 0.06);
+}
+blk(-9.22, -9.04, U + 1.35, U + 1.37, -0.75, 3.0, M.brass);
+// Bed: walnut plinth floating on a shadow gap, soft mattress, duvet, pillows layered front to back
+blk(-9.0, -7.0, U, U + 0.08, 0.1, 2.1, M.black);
+blk(-9.05, -6.9, U + 0.08, U + 0.35, 0, 2.2, M.walnut);
+rblk(-9.0, -6.95, U + 0.35, U + 0.58, 0.05, 2.15, M.linen, 0.07);
+rblk(-8.5, -6.88, U + 0.5, U + 0.64, 0.0, 2.2, M.linen, 0.06);           // duvet
+rblk(-7.85, -6.86, U + 0.55, U + 0.67, -0.04, 2.24, M.throw, 0.05);      // folded throw
+for (const [a, b] of [[0.12, 1.02], [1.18, 2.08]]) {
+  rblk(-9.04, -8.82, U + 0.58, U + 1.05, a, b, M.linen, 0.1);            // euro shams
+  rblk(-8.86, -8.62, U + 0.58, U + 0.9, a + 0.04, b - 0.04, M.linen, 0.1);
+}
+rblk(-8.66, -8.48, U + 0.6, U + 0.84, 0.55, 1.65, M.fabric, 0.08);
+for (const z of [-0.45, 2.65]) {
+  place('side_table_01', -8.78, U, z, { ry: Math.PI / 2 });
+  pendant(-8.78, z, C2, 1.6, 0.11);
+}
+blk(-6.66, -6.34, U, U + 0.06, 0.3, 1.9, M.bronze);                  // recessed bronze base
+rblk(-6.7, -6.3, U + 0.06, U + 0.45, 0.2, 2.0, M.leather, 0.05);     // upholstered bench
+rblk(-8.4, -5.6, U, U + 0.018, -1.0, 3.2, M.rug, 0.008);
+curtain(-8.2, 6.45, 1.2, U, C2 - 0.05, Math.PI);
+curtain(-0.3, 6.45, 0.9, U, C2 - 0.05, Math.PI);
+curtain(-8.2, -5.62, 1.2, U, C2 - 0.05, 0);
+blk(-9.25, 1.25, C2 - 0.05, C2, 6.4, 6.52, M.cove); // concealed curtain-track light
+// Reading corner by the front glass
+place('mid_century_lounge_chair', -3.6, U, 5.0, { ry: Math.PI * 0.85 });
+cyl(0.25, 0.25, 0.04, -2.5, U + 0.5, 5.0, M.walnut);
+cyl(0.03, 0.03, 0.5, -2.5, U + 0.25, 5.0, M.black, world, 8);
+plant(-8.5, U, 5.8, 1.2);
+plant(-1.8, U, -5.2, 1.0);
+// Wardrobe wall
+blk(-8.9, -5.0, U, C2 - 0.4, -5.75, -5.15, M.cabinetLight);
+for (const [x, z] of [[-7.5, 1], [-4.5, 1], [-4.5, 4.5], [-7.5, 4.5], [-4.5, -3.5]]) downlight(x, C2, z);
+
+/* ---------- Garage ---------- */
+blk(9, 15, 0, 3.0, -5, 2, M.plaster);
+blk(9.6, 14.4, 0.02, 2.6, 2.0, 2.06, M.clad);
+blk(8.9, 15.3, 3.0, 3.25, -5.3, 2.4, M.slab);
+
+/* ---------- Pool terrace ---------- */
+blk(-9.5, 9.5, 0, 0.12, -10, -6, M.deck);
+blk(-9.5, 9.5, 0, 0.12, -17, -15, M.deck);
+blk(-9.5, -3, 0, 0.12, -15, -10, M.deck);
+blk(7, 9.5, 0, 0.12, -15, -10, M.deck);
+// Tiled basin with a sitting step, caustics on the floor and a clear water surface on top
+{
+  const { x0, x1, z0, z1, depth } = POOL, b = -depth;
+  blk(x0, x1, b - 0.1, b, z0, z1, M.mosaic);
+  blk(x0 - 0.1, x0, b, 0.1, z0, z1, M.mosaic);
+  blk(x1, x1 + 0.1, b, 0.1, z0, z1, M.mosaic);
+  blk(x0, x1, b, 0.1, z0 - 0.1, z0, M.mosaic);
+  blk(x0, x1, b, 0.1, z1, z1 + 0.1, M.mosaic);
+  blk(x0, x0 + 1.4, b, -0.45, z0, z1, M.mosaic);          // sitting ledge at the shallow end
+  // Earth plug under the basin so the hole never shows the void beneath the lawn
+  blk(x0 - 0.3, x1 + 0.3, b - 0.6, b - 0.1, z0 - 0.3, z1 + 0.3, M.trunk);
+  const caustic = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), M.caustic);
+  caustic.rotation.x = -Math.PI / 2;
+  caustic.position.set((x0 + x1) / 2, b + 0.005, (z0 + z1) / 2);
+  world.add(caustic); noAO.push(caustic);
+  const ledgeC = caustic.clone(); ledgeC.scale.set(1.4 / (x1 - x0), 1, 1);
+  ledgeC.position.set(x0 + 0.7, -0.445, (z0 + z1) / 2);
+  world.add(ledgeC); noAO.push(ledgeC);
+  const surf = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), M.water);
+  surf.rotation.x = -Math.PI / 2;
+  surf.position.set((x0 + x1) / 2, 0.06, (z0 + z1) / 2);
+  surf.renderOrder = 3;
+  world.add(surf); noAO.push(surf);
+}
+blk(-3.25, 7.25, 0.12, 0.15, -10.25, -10, M.coping);
+blk(-3.25, 7.25, 0.12, 0.15, -15, -14.75, M.coping);
+blk(-3.25, -3, 0.12, 0.15, -14.75, -10.25, M.coping);
+blk(7, 7.25, 0.12, 0.15, -14.75, -10.25, M.coping);
+lounger(-6.2, 0.12, -11.4);
+lounger(-6.2, 0.12, -13.1);
+cyl(0.03, 0.03, 2.4, -6.2, 1.3, -14.6, M.walnut, world, 8);
+// Parasol: smooth woven canopy with fine ribs and a brass finial
+cyl(0.05, 1.5, 0.45, -6.2, 2.5, -14.6, cloth(0xefe6d6, 0xffffff), world, 72);
+for (let k = 0; k < 8; k++) {
+  const a = k / 8 * Math.PI * 2, r = cyl(0.008, 0.008, 1.56, -6.2 + Math.cos(a) * 0.76, 2.47, -14.6 + Math.sin(a) * 0.76, M.walnut, world, 5);
+  r.quaternion.setFromUnitVectors(Y, new THREE.Vector3(-Math.cos(a) * 1.45, 0.45, -Math.sin(a) * 1.45).normalize());
+}
+sphere(0.045, -6.2, 2.76, -14.6, M.brass);
+plant(8.6, 0.12, -6.8, 1.1);
+plant(-8.8, 0.12, -6.8, 1.1);
+
+/* ---------- Batch static geometry ---------- */
+// Everything built above is static. Merge meshes that share a material (and shadow flag) into one,
+// turning hundreds of draw calls into a few dozen. Scanned models load later and are left alone.
+{
+  const skip = new Set(noAO);
+  const buckets = new Map();
+  world.updateMatrixWorld(true);
+  const take = [];
+  world.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || skip.has(o) || o.material.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return;
+    take.push(o);
+  });
+  for (const o of take) {
+    const key = o.material.uuid + (o.castShadow ? 's' : '') + (o.receiveShadow ? 'r' : '');
+    if (!buckets.has(key)) buckets.set(key, { mat: o.material, cast: o.castShadow, recv: o.receiveShadow, geos: [], src: [] });
+    let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    g.applyMatrix4(o.matrixWorld);
+    const b = buckets.get(key); b.geos.push(g); b.src.push(o);
+  }
+  for (const b of buckets.values()) {
+    if (b.src.length < 2) continue;
+    const merged = mergeGeometries(b.geos);
+    if (!merged) continue;
+    b.src.forEach(o => o.parent.remove(o));
+    const m = new THREE.Mesh(merged, b.mat);
+    m.castShadow = b.cast; m.receiveShadow = b.recv;
+    world.add(m);
+  }
+}
+
+/* ---------- Sky ---------- */
+// Real sky panorama (Poly Haven), used as both the visible backdrop and the reflection/fill environment.
+// It is spun so the photographed sun lands front-right of the house, matching the camera path.
+const SUN_U = 0.644; // equirect u of the azimuth we want the sun at
+const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(76), THREE.MathUtils.degToRad(38));
+new THREE.ImageLoader(manager).load('assets/sky/sky_4k.jpg', img => {
+  // Find the sun: centroid of the brightest pixels in the upper half of a small copy.
+  const sw = 512, sh = 256, probe = document.createElement('canvas');
+  probe.width = sw; probe.height = sh;
+  const pg = probe.getContext('2d', { willReadFrequently: true });
+  pg.drawImage(img, 0, 0, sw, sh);
+  const px = pg.getImageData(0, 0, sw, sh / 2).data;
+  let max = 0;
+  for (let i = 0; i < px.length; i += 4) max = Math.max(max, px[i] + px[i + 1] + px[i + 2]);
+  let sx = 0, sy = 0, n = 0;
+  for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] >= max - 6) {
+    const p = i / 4; sx += p % sw; sy += Math.floor(p / sw); n++;
+  }
+  sx /= n; sy /= n;
+
+  const W = img.width, ox = ((Math.round((SUN_U - (sx + 0.5) / sw) * W) % W) + W) % W;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = img.height;
+  const g = c.getContext('2d');
+  g.drawImage(img, ox, 0);
+  g.drawImage(img, ox - W, 0);
+  const sky = new THREE.CanvasTexture(c);
+  sky.mapping = THREE.EquirectangularReflectionMapping;
+  sky.colorSpace = THREE.SRGBColorSpace;
+  scene.background = sky;
+  scene.environment = sky;
+
+  const lat = Math.max(0.2, (0.5 - (sy + 0.5) / sh) * Math.PI), phi = (SUN_U - 0.5) * Math.PI * 2;
+  sunDir.set(Math.cos(phi) * Math.cos(lat), Math.sin(lat), Math.sin(phi) * Math.cos(lat));
+  sun.position.copy(sunDir).multiplyScalar(70);
+});
+
+/* ---------- Lights ---------- */
+const sun = new THREE.DirectionalLight(0xffd8ae, 3.0);
+sun.position.copy(sunDir).multiplyScalar(70);
+sun.target.position.set(0, 0, -3);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 180 });
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.04;
+scene.add(sun, sun.target);
+scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x5c4b38, 0.3));
+
+const warmLight = (x, y, z, i, d) => { const l = new THREE.PointLight(0xffc68a, i, d, 2); l.position.set(x, y, z); scene.add(l); return l; };
+const fireLight = warmLight(-7.8, 1.0, 0.5, 6, 7);
+warmLight(-5, 2.8, 1.5, 10, 11);
+warmLight(5, 2.6, -2.2, 10, 10);
+warmLight(5.3, 2.4, 3.4, 8, 8);
+warmLight(-6, 5.9, 1.5, 10, 11);
+warmLight(0, 2.4, 7, 5, 7);
+const poolLight = new THREE.PointLight(0x5fd8ff, 9, 10, 2);
+poolLight.position.set(2, -0.9, -12.5);
+scene.add(poolLight);
+
+// Dust motes drifting through the living-room light
+const motes = (() => {
+  const n = MOBILE ? 160 : 420, pos = new Float32Array(n * 3), seedArr = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    pos[i * 3] = -8.4 + rand() * 7.2; pos[i * 3 + 1] = 0.3 + rand() * 2.9; pos[i * 3 + 2] = -5.5 + rand() * 11;
+    seedArr[i] = rand() * 100;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ map: moteTex, size: 0.018, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffe2b8 }));
+  p.userData.base = pos.slice(); p.userData.seed = seedArr;
+  scene.add(p); noAO.push(p);
+  return p;
+})();
+
+/* ---------- Post-processing ---------- */
+// Ambient occlusion grounds every object, bloom lets lamps/fire/pool glow, then a filmic grade:
+// warm highlights, cool shadows, soft vignette and a fine grain for photographic texture.
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 }));
+composer.setPixelRatio(renderer.getPixelRatio());
+composer.addPass(new RenderPass(scene, camera));
+// Quality: ?q=low|high forces a tier; otherwise AO starts off and is switched on only once the
+// frame rate shows the GPU can afford it (and off again if it can't), so weak laptops never stall.
+const QUALITY = new URLSearchParams(location.search).get('q');
+let gtao = null;
+if (!MOBILE && QUALITY !== 'low') {
+  gtao = new GTAOPass(scene, camera, innerWidth / 2, innerHeight / 2);
+  const aoSize = gtao.setSize.bind(gtao);
+  gtao.setSize = (w, h) => aoSize(w / 2, h / 2); // AO at half resolution, upsampled by the blend
+  gtao.updateGtaoMaterial({ radius: 0.55, distanceExponent: 1.4, thickness: 1.2, scale: 1.15, samples: 12 });
+  gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 8 });
+  gtao.blendIntensity = 0.9;
+  gtao.enabled = QUALITY === 'high';
+  const aoRender = gtao.render.bind(gtao);
+  gtao.render = (...a) => {
+    const vis = noAO.map(o => o.visible);
+    noAO.forEach(o => { o.visible = false; });
+    aoRender(...a);
+    noAO.forEach((o, i) => { o.visible = vis[i]; });
+  };
+  composer.addPass(gtao);
+}
+// High threshold: only true light sources (lamps, LED lines, fire, pool) bloom, not the sunlit garden.
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.3, 0.55, 1.6);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+const grade = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float uTime; uniform vec2 uRes; varying vec2 vUv;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      float l = dot(c, vec3(0.299, 0.587, 0.114));
+      c *= mix(vec3(0.97, 0.99, 1.04), vec3(1.035, 1.0, 0.955), smoothstep(0.15, 0.8, l));
+      c = mix(vec3(l), c, 1.06);
+      float v = smoothstep(1.05, 0.3, length((vUv - 0.5) * vec2(1.15, 1.0)));
+      c *= mix(0.74, 1.0, v);
+      c += (hash(vUv * uRes + fract(uTime) * 97.0) - 0.5) * 0.032;
+      gl_FragColor = vec4(c, 1.0);
+    }`,
+});
+composer.addPass(grade);
+
+/* ---------- Camera path ---------- */
+// `at` = section index (fractional values are in-between waypoints).
+const KEYS = [
+  { at: 0,    pos: [17, 6.5, 35],    tgt: [-1.5, 2.6, 0] },
+  { at: 0.55, pos: [5, 3.0, 19],     tgt: [0, 2.0, 5] },
+  { at: 1,    pos: [0, 1.8, 11],     tgt: [0, 1.7, 4] },
+  { at: 1.45, pos: [0, 1.8, 6.0],    tgt: [-1, 1.7, 0] },
+  { at: 1.75, pos: [-1, 1.85, 4.2],  tgt: [-5, 1.3, 1] },
+  { at: 2,    pos: [-1.6, 1.95, 4.6],tgt: [-6.5, 1.2, 0.4] },
+  { at: 2.5,  pos: [1.0, 2.05, 4.8], tgt: [4, 1.2, 1] },
+  { at: 3,    pos: [2.0, 2.3, 5.2],  tgt: [6, 1.1, -1.6] },
+  { at: 3.55, pos: [0, 1.9, 2.6],    tgt: [0, 3.6, -3] },
+  { at: 3.8,  pos: [0, 3.6, -2.0],   tgt: [0, 5.3, -6] },
+  { at: 3.92, pos: [-0.2, 5.45, -5.1], tgt: [-4, 5.2, -4] },
+  { at: 4,    pos: [-2.2, 5.5, -5.0],  tgt: [-7.2, 4.4, 1.5] },
+  { at: 4.5,  pos: [-4, 5.5, -5.2],    tgt: [-4, 5.0, -9] },
+  { at: 4.8,  pos: [-4, 5.6, -7.4],    tgt: [2, 1, -12.5] },
+  { at: 5,    pos: [-9, 3.4, -20],     tgt: [2, 0.5, -11] },
+  { at: 5.5,  pos: [8, 6, -25],        tgt: [0, 2, -6] },
+  { at: 6,    pos: [28, 18, 22],       tgt: [0, 2, -3] },
+];
+const v3 = a => new THREE.Vector3(...a);
+const posCurve = new THREE.CatmullRomCurve3(KEYS.map(k => v3(k.pos)), false, 'centripetal');
+const tgtCurve = new THREE.CatmullRomCurve3(KEYS.map(k => v3(k.tgt)), false, 'centripetal');
+
+const panels = [...document.querySelectorAll('.panel')];
+let anchors = [], maxScroll = 1;
+function measure() {
+  maxScroll = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+  anchors = panels.map(p => Math.min(1, p.offsetTop / maxScroll));
+  KEYS.forEach(k => {
+    const i = Math.floor(k.at), f = k.at - i;
+    k.s = i >= anchors.length - 1 ? anchors[anchors.length - 1] : anchors[i] + (anchors[i + 1] - anchors[i]) * f;
+  });
+}
+function curveT(p) {
+  const n = KEYS.length;
+  if (p <= KEYS[0].s) return 0;
+  for (let i = 0; i < n - 1; i++) {
+    const a = KEYS[i].s, b = KEYS[i + 1].s;
+    if (p <= b) return (i + (b > a ? (p - a) / (b - a) : 0)) / (n - 1);
+  }
+  return 1;
+}
+
+/* ---------- UI wiring ---------- */
+const dots = document.getElementById('dots');
+panels.forEach((p, i) => {
+  const b = document.createElement('button');
+  b.innerHTML = `<span>${p.dataset.label}</span><i></i>`;
+  b.setAttribute('aria-label', p.dataset.label);
+  b.onclick = () => scrollTo({ top: p.offsetTop, behavior: 'smooth' });
+  dots.appendChild(b);
+});
+const dotBtns = [...dots.children];
+const io = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    e.target.classList.toggle('is-active', e.isIntersecting);
+    if (e.isIntersecting) {
+      const i = panels.indexOf(e.target);
+      dotBtns.forEach((b, j) => b.classList.toggle('on', i === j));
+    }
+  });
+}, { rootMargin: '-38% 0px -38% 0px' });
+panels.forEach(p => io.observe(p));
+panels[0].classList.add('is-active');
+
+const progressBar = document.getElementById('progress');
+const hint = document.getElementById('hint');
+const mouse = new THREE.Vector2(), mouseSmooth = new THREE.Vector2();
+addEventListener('pointermove', e => mouse.set(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1));
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.fov = camera.aspect < 0.8 ? 72 : 55;
+  camera.updateProjectionMatrix();
+  composer.setSize(innerWidth, innerHeight);
+  grade.uniforms.uRes.value.set(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio());
+  measure();
+}
+addEventListener('resize', resize);
+resize();
+
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const debugP = new URLSearchParams(location.search).get('p');
+let target = 0, smooth = 0;
+if (debugP !== null) window.__tour = { THREE, renderer, composer, scene, camera, world, gtao, bloom, grade, noAO, perf: () => perf };
+if (debugP !== null) {
+  scrollTo(0, parseFloat(debugP) * maxScroll);
+  smooth = parseFloat(debugP);
+}
+
+/* ---------- Loop ---------- */
+const clock = new THREE.Clock();
+const camPos = new THREE.Vector3(), camTgt = new THREE.Vector3();
+let first = true;
+const perf = { t: 0, n: 0, okRuns: 0 };
+function frame() {
+  const raw = clock.getDelta(), dt = Math.min(raw, 0.05), t = clock.elapsedTime;
+  target = Math.min(1, Math.max(0, scrollY / maxScroll));
+  if (debugP !== null) target = smooth;
+  smooth += (target - smooth) * (reduceMotion ? 1 : 1 - Math.exp(-dt * 3.2));
+
+  const u = curveT(smooth);
+  posCurve.getPoint(u, camPos);
+  tgtCurve.getPoint(u, camTgt);
+  // Gentle idle drift on the hero shot
+  const idle = Math.max(0, 1 - smooth * 25);
+  camPos.x += Math.sin(t * 0.25) * 0.9 * idle;
+  camPos.y += Math.sin(t * 0.33) * 0.25 * idle;
+  camera.position.copy(camPos);
+  camera.lookAt(camTgt);
+  mouseSmooth.lerp(mouse, 1 - Math.exp(-dt * 3));
+  if (!reduceMotion) { camera.rotateY(-mouseSmooth.x * 0.035); camera.rotateX(-mouseSmooth.y * 0.022); }
+
+  const flick = 0.8 + Math.sin(t * 9) * 0.1 + Math.sin(t * 23.7) * 0.08;
+  M.fire.emissiveIntensity = 4 * flick;
+  fireLight.intensity = 6 * flick;
+  ripple.offset.x += dt * 0.02; ripple.offset.y += dt * 0.011;
+  causticTex.offset.x -= dt * 0.012; causticTex.offset.y += dt * 0.017;
+  M.caustic.opacity = 0.3 + Math.sin(t * 1.3) * 0.06;
+  time.value = t;
+  grade.uniforms.uTime.value = t;
+  // Motes: slow, individual drift
+  const mp = motes.geometry.attributes.position, mb = motes.userData.base, ms = motes.userData.seed;
+  for (let i = 0; i < ms.length; i++) {
+    const s = ms[i];
+    mp.array[i * 3] = mb[i * 3] + Math.sin(t * 0.13 + s) * 0.25;
+    mp.array[i * 3 + 1] = mb[i * 3 + 1] + Math.sin(t * 0.09 + s * 1.7) * 0.18;
+    mp.array[i * 3 + 2] = mb[i * 3 + 2] + Math.cos(t * 0.11 + s * 0.6) * 0.25;
+  }
+  mp.needsUpdate = true;
+
+  progressBar.style.transform = `scaleX(${target})`;
+  hint.style.opacity = target > 0.02 ? 0 : 1;
+
+  composer.render(dt);
+  // Adaptive quality: average frame time over ~2 s windows.
+  perf.t += raw; perf.n++;
+  if (perf.t > 2 && !first) {
+    const ms = perf.t / perf.n * 1000;
+    if (gtao && !QUALITY) {
+      if (!gtao.enabled && ms < 22 && perf.okRuns++ >= 1) gtao.enabled = true;
+      else if (gtao.enabled && ms > 40) { gtao.enabled = false; perf.okRuns = -99; }
+    }
+    // Still slow without AO: drop bloom, then render resolution, one step per window.
+    if (!QUALITY && ms > 45 && !(gtao && gtao.enabled)) {
+      const pr = renderer.getPixelRatio();
+      if (bloom.enabled) bloom.enabled = false;
+      else if (pr > 0.8) { const n = Math.max(0.8, pr - 0.25); renderer.setPixelRatio(n); composer.setPixelRatio(n); resize(); }
+    }
+    perf.t = 0; perf.n = 0;
+  }
+  if (first && assetsReady) { first = false; setTimeout(() => document.getElementById('loader').classList.add('done'), 250); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
